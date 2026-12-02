@@ -134,7 +134,12 @@ func (h *GatewayHandler) responsesSecurityAuditError(c *gin.Context, decision *s
 		h.responsesErrorResponse(c, status, code, msg)
 		return
 	}
-	errType := securityAuditErrorType(decision)
+	// responses 信封沿用上游契约：提示词拦截同样返回 api_error，
+	// 仅输入 Token 超限细分为 invalid_request_error。
+	errType := "api_error"
+	if decision.ErrorCode == inputTokenLimitErrorCode {
+		errType = "invalid_request_error"
+	}
 	c.JSON(status, gin.H{"error": gin.H{
 		"type": errType, "code": code, "message": msg,
 	}})
