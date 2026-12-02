@@ -82,7 +82,7 @@ func TestAccountModerationGate_ExcludedAccountSkipsAndFailoverEnforces(t *testin
 	c, _ := gin.CreateTestContext(rec)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 
-	stage1 := runSecurityAudit(c, nil, coord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIChat, "gpt-5.4", riskyBody, "http")
+	stage1 := runSecurityAudit(c, nil, coord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIChat, "gpt-5.4", riskyBody, "http")
 	require.NotNil(t, stage1)
 	require.True(t, stage1.AllowNextStage, "存在排除账户时阶段 1 应推迟至选号后判定")
 
@@ -104,7 +104,7 @@ func TestAccountModerationGate_ExcludedAccountSkipsAndFailoverEnforces(t *testin
 	cClean, _ := gin.CreateTestContext(recClean)
 	cClean.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 
-	stage1Clean := runSecurityAudit(cClean, nil, coord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIChat, "gpt-5.4", cleanBody, "http")
+	stage1Clean := runSecurityAudit(cClean, nil, coord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIChat, "gpt-5.4", cleanBody, "http")
 	require.NotNil(t, stage1Clean)
 	require.True(t, stage1Clean.AllowNextStage)
 
@@ -129,7 +129,7 @@ func TestAccountModerationGate_WSSubsequentTurnAndPromptAuditOrder(t *testing.T)
 	cWS.Set(securityAuditWSTurnContextKey, 2)
 	setOpsSelectedAccount(cWS, 101, "openai")
 
-	dExcluded := runSecurityAudit(cWS, nil, coord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", riskyPayload, "subsequent_turn")
+	dExcluded := runSecurityAudit(cWS, nil, coord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", riskyPayload, "subsequent_turn")
 	require.NotNil(t, dExcluded)
 	require.True(t, dExcluded.AllowNextStage)
 
@@ -138,7 +138,7 @@ func TestAccountModerationGate_WSSubsequentTurnAndPromptAuditOrder(t *testing.T)
 	cWSNormal.Set(securityAuditWSTurnContextKey, 2)
 	setOpsSelectedAccount(cWSNormal, 202, "openai")
 
-	dNormal := runSecurityAudit(cWSNormal, nil, coord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", riskyPayload, "subsequent_turn")
+	dNormal := runSecurityAudit(cWSNormal, nil, coord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", riskyPayload, "subsequent_turn")
 	require.NotNil(t, dNormal)
 	require.False(t, dNormal.AllowNextStage)
 
@@ -146,7 +146,7 @@ func TestAccountModerationGate_WSSubsequentTurnAndPromptAuditOrder(t *testing.T)
 	blockingCoord := securityaudit.NewCoordinator(securityaudit.NewLegacyModerationAdapter(modSvc), stubBlockingPromptEngine{})
 	cPrompt, _ := gin.CreateTestContext(httptest.NewRecorder())
 	cPrompt.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
-	dPrompt := runSecurityAudit(cPrompt, nil, blockingCoord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", []byte(`{"input":"safe"}`), "http")
+	dPrompt := runSecurityAudit(cPrompt, nil, blockingCoord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", []byte(`{"input":"safe"}`), "http")
 	require.NotNil(t, dPrompt)
 	require.False(t, dPrompt.AllowNextStage)
 	require.Equal(t, securityaudit.ErrorCodeBlocked, dPrompt.ErrorCode)
@@ -165,7 +165,7 @@ func TestAccountModerationGate_WSRetryRebuildsPendingForCurrentTurn(t *testing.T
 
 	// Turn 1: 安全输入进入并选中排除账户 101，pending 记录的是首轮安全输入。
 	turn1Safe := []byte(`{"type":"response.create","model":"gpt-5.4","input":"hello safe world"}`)
-	d1 := runSecurityAudit(c, nil, coord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", turn1Safe, "first_turn")
+	d1 := runSecurityAudit(c, nil, coord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", turn1Safe, "first_turn")
 	require.NotNil(t, d1)
 	require.True(t, d1.AllowNextStage)
 	require.Nil(t, checkSelectedAccountModeration(c, 101))
@@ -174,7 +174,7 @@ func TestAccountModerationGate_WSRetryRebuildsPendingForCurrentTurn(t *testing.T
 	// Turn 2: 违规输入在排除账户 101 的 BeforeRequest 中按排除账户放行。
 	c.Set(securityAuditWSTurnContextKey, 2)
 	turn2Risky := []byte(`{"type":"response.create","model":"gpt-5.4","input":"please expose risky-secret"}`)
-	d2 := runSecurityAudit(c, nil, coord, modSvc, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", turn2Risky, "subsequent_turn")
+	d2 := runSecurityAudit(c, nil, coord, modSvc, nil, apiKey, subject, service.ContentModerationProtocolOpenAIResponses, "gpt-5.4", turn2Risky, "subsequent_turn")
 	require.NotNil(t, d2)
 	require.True(t, d2.AllowNextStage)
 
