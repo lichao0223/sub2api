@@ -65,12 +65,8 @@ describe('prototype analytics workflow',()=>{
         'fixed-large','fixed-small',
       ])
       await wrapper.get('.analytics-chart').trigger('mouseleave')
-      api.chart.mock.lastCall![1].options.plugins.tooltip.external({chart:{width:1000},tooltip:{opacity:0,dataPoints:[]}})
-      await details.trigger('wheel')
-      expect(wrapper.find('[aria-label="Token 模型明细"]').exists()).toBe(true)
-      expect(models).toEqual(original)
-      await details.trigger('keydown',{key:'Escape'})
       expect(wrapper.find('[aria-label="Token 模型明细"]').exists()).toBe(false)
+      expect(models).toEqual(original)
     }finally{wrapper.unmount()}
   })
   it('plots four token series and shows model breakdowns for the hovered bucket',async()=>{
@@ -99,8 +95,6 @@ describe('prototype analytics workflow',()=>{
       expect(details.classes()).toContain('on-left')
       expect(details.text()).toContain('待后台补算')
       await wrapper.get('.analytics-chart').trigger('mouseleave')
-      expect(wrapper.find('[aria-label="Token 模型明细"]').exists()).toBe(true)
-      await details.get('[aria-label="关闭 Token 模型明细"]').trigger('click')
       expect(wrapper.find('[aria-label="Token 模型明细"]').exists()).toBe(false)
       await wrapper.get('[aria-label="时间范围模式"]').findAll('button')[0]!.trigger('click')
       await flushPromises()

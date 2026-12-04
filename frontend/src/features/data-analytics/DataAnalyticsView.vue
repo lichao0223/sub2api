@@ -61,10 +61,10 @@
         <section class="analytics-overview">
           <article class="analytics-panel analytics-trend">
             <div class="analytics-panel-heading"><h2>{{ mode==='month' ? '每日' : '每月' }} Token 使用趋势</h2><span>{{ rangeLabel }}</span></div>
-            <div v-if="hasTrend" class="analytics-chart">
+            <div v-if="hasTrend" class="analytics-chart" @mouseleave="hoveredTrend=undefined">
               <canvas ref="canvas" role="img" :aria-label="`${rangeLabel} Token使用趋势`"></canvas>
               <div v-if="hoveredTrend" class="analytics-trend-tooltip" :class="{'on-left':tooltipOnLeft}" tabindex="0" role="region" aria-label="Token 模型明细" @keydown.esc.stop="hoveredTrend=undefined">
-                <div class="analytics-tooltip-row"><strong>{{ hoveredTrend.bucket }}</strong><button type="button" aria-label="关闭 Token 模型明细" @click="hoveredTrend=undefined"><Icon name="x" size="sm" /></button></div>
+                <div class="analytics-tooltip-row"><strong>{{ hoveredTrend.bucket }}</strong></div>
                 <p v-if="hoveredTrend.models?.length" class="analytics-tooltip-hint">{{ hoveredTrend.models.length }} 项模型明细 · 按用量降序 · 可滚动查看全部</p>
                 <div v-for="series in trendSeries" :key="series.key" class="analytics-tooltip-group">
                   <div class="analytics-tooltip-row"><span><i :style="{background:series.color}"></i>{{ series.label }}</span><strong>{{ hoveredTrend[series.key]===undefined ? '待补算' : tokenText(hoveredTrend[series.key]) }}</strong></div>
@@ -361,6 +361,8 @@ function draw(){
     onClick:(_event,elements)=>{if(daily||!elements.length)return;const point=points[elements[0]!.index];if(point){mode.value='month';month.value=Number(point.bucket.slice(5,7));changePeriod()}},
     plugins:{legend:{position:'top',labels:{color:'#819394',usePointStyle:true,boxWidth:6,font:{size:11}}},tooltip:{enabled:false,external:({chart,tooltip})=>{
       if(!tooltip.opacity||!tooltip.dataPoints.length)return
+      // 指针移到弹窗上时 Chart.js 会回报 opacity 0，此时保留最后一次悬停的数据，
+      // 由容器的 mouseleave 负责关闭，避免弹窗内容突变。
       hoveredTrend.value=points[tooltip.dataPoints[0]!.dataIndex]
       tooltipOnLeft.value=tooltip.caretX>chart.width/2
     }}},
