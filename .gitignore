@@ -163,6 +163,8 @@ docs/screenshots/*
 .serena/
 .codex/
 frontend/coverage/
+# CI 每次运行生成的 pnpm audit 输出，不入库（避免过期快照让本地校验误通过）
+frontend/audit.json
 aicodex
 output/
 .codegraph/
