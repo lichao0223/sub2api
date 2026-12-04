@@ -88,7 +88,7 @@ func newOpenAIWSUserSlotTestServer(t *testing.T, userSlotFree func(attempt int32
 	gatewaySvc := service.NewOpenAIGatewayService(
 		accountRepo, nil, nil, nil, nil, nil, nil, cfg, nil, nil,
 		service.NewBillingService(cfg, nil), rateLimitSvc, billingCacheSvc, nil,
-		&service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil,
+		&service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
 	var userAttempts atomic.Int32

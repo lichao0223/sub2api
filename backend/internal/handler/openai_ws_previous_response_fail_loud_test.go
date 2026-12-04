@@ -78,7 +78,7 @@ func TestOpenAIResponsesWebSocket_FirstFrameStickyMissFailsLoudlyWithPreviousRes
 		billingCacheSvc,
 		nil,
 		&service.DeferredService{},
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
 	cache := &concurrencyCacheMock{
@@ -241,7 +241,7 @@ func TestOpenAIResponsesWebSocket_FirstFrameStickyHitContinuesWithPreviousRespon
 		billingCacheSvc,
 		nil,
 		&service.DeferredService{},
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
 	cache := &concurrencyCacheMock{

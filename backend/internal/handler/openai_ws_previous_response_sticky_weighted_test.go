@@ -133,7 +133,7 @@ func TestOpenAIResponsesWebSocket_FirstFrameContinuationPinsBoundAccountInSticky
 		billingCacheSvc,
 		nil,
 		&service.DeferredService{},
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
 	cache := &concurrencyCacheMock{
