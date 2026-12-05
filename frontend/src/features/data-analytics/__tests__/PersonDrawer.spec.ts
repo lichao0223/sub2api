@@ -5,7 +5,7 @@ import type { AnalyticsQuery, AnalyticsReport, AnalyticsRow, AnalyticsValues } f
 
 const api=vi.hoisted(()=>({report:vi.fn()}))
 vi.mock('@/api/admin/dataAnalytics',()=>({dataAnalyticsAPI:api}))
-const values:AnalyticsValues={input:'1000000',output:'0',cache_write:'1000',cache_read:'2000',tokens:'1003000',requests:'1',metered:'0',fixed:'0',cost:'0',pending:'0',excluded_tokens:'1003000',input_cost:'0',output_cost:'0',write_cost:'0',read_cost:'0',image_cost:'0',request_cost:'0'}
+const values:AnalyticsValues={input:'1000000',output:'0',cache_write:'1000',cache_read:'2000',tokens:'1003000',requests:'1',metered:'0',fixed:'0',cost:'0',pending:'0',excluded_tokens:'1003000',input_cost:'0',output_cost:'0',write_cost:'0',read_cost:'0',image_cost:'0',request_cost:'0',billed_cost_cny:'0'}
 const person={...values,user_id:7,name:'张三',person_id:'p',org_ids:['company'],org_names:['公司'],model:'免费模型',mode:'excluded',source_id:0,source:'不计成本',issue:'',attribution:1} satisfies AnalyticsRow
 const query:AnalyticsQuery={year:2026,mode:'months',months:'1,3',org_id:'company'}
 const versions={'2026-01-01':2,'2026-03-01':4}

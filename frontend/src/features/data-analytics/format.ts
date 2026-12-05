@@ -7,8 +7,21 @@ export function tokenText(value: string | undefined): string {
   const hundredths = n * 100n / unit
   return `${hundredths / 100n}${hundredths % 100n ? `.${String(hundredths % 100n).padStart(2, '0').replace(/0$/, '')}` : ''}${suffix}`
 }
-export function moneyText(value: string | undefined): string {
-  const [whole = '0', fraction = ''] = (value || '0').split('.')
+// Pass fractionDigits to render a fixed number of decimals, so amounts sitting in the same
+// table row keep one precision instead of mixing trailing-zero-trimmed values of different scale.
+// Rounding happens on the decimal string with BigInt: no floating point, no lost cents.
+export function moneyText(value: string | undefined, fractionDigits?: number): string {
+  const raw = value || '0'
+  const negative = raw.startsWith('-')
+  const [wholePart = '0', fraction = ''] = raw.replace(/^-/, '').split('.')
+  const whole = wholePart || '0'
+  if (fractionDigits !== undefined) {
+    const scale = 10n ** BigInt(fractionDigits)
+    const dropped = BigInt(fraction.padEnd(fractionDigits + 1, '0').slice(0, fractionDigits + 1))
+    const units = BigInt(whole) * scale + (dropped + 5n) / 10n
+    const decimals = fractionDigits ? (units % scale).toString().padStart(fractionDigits, '0') : ''
+    return `¥${negative && units !== 0n ? '-' : ''}${(units / scale).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${decimals ? `.${decimals}` : ''}`
+  }
   const decimals = fraction.slice(0, 6).replace(/0+$/, '')
   if (whole === '0' && !decimals && /[1-9]/.test(fraction)) return '¥＜0.000001'
   return `¥${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}${decimals ? `.${decimals}` : '.00'}`

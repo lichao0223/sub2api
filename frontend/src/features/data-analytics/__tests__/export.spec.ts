@@ -10,6 +10,7 @@ const values: AnalyticsValues = {
   input:'1000000',output:'2000',cache_write:'0',cache_read:'3000',tokens:'1005000',requests:'2',
   metered:'0.123456789012',fixed:'1.000000000001',cost:'1.123456789013',pending:'0',excluded_tokens:'0',
   input_cost:'0.123456789012',output_cost:'0',write_cost:'0',read_cost:'0',image_cost:'0',request_cost:'0',
+  billed_cost_cny:'9.876543210987',
 }
 const row = {...values,user_id:1,name:'=HYPERLINK("bad")',person_id:'private-person-id',org_ids:['private-org-id'],org_names:['部门'],model:'@模型',mode:'metered',source_id:1,source:'采购方案',issue:'',attribution:1}
 const report = {
@@ -38,6 +39,7 @@ describe('analytics workbook', () => {
     const rows = XLSX.utils.sheet_to_json<Record<string,string>>(sheet)
     expect(rows[0]!['Token总数']).toBe('1M')
     expect(rows[0]!['总成本(CNY)']).toBe(values.cost)
+    expect(rows[0]!['计费金额(CNY)']).toBe(values.billed_cost_cny)
     const costRows = XLSX.utils.sheet_to_json<Record<string,string>>(book.Sheets['成本组成']!)
     expect(costRows[0]).toMatchObject({'成本方案':'=成本方案','账号/订阅实例':'采购账号','上游模型':'@上游模型','金额（CNY）':'375.123456789012'})
     expect(costRows[0]!['计价依据']).toContain('¥0.000012/MTok')

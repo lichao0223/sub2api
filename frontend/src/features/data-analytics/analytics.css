@@ -143,7 +143,7 @@
 .analytics-table-scroll { overflow-x: auto; min-width: 0; }
 .analytics-detail-table > .analytics-table-scroll { flex: 1; }
 .analytics-table { width: 100%; border-collapse: collapse; white-space: nowrap; text-align: left; font-size: 12px; }
-.analytics-detail-table .analytics-table { min-width: 620px; table-layout: fixed; }
+.analytics-detail-table .analytics-table { min-width: 740px; table-layout: fixed; }
 .analytics-detail-table .analytics-table td:first-child { white-space: normal; overflow-wrap: anywhere; }
 .analytics-table th { padding: 11px 14px; font-size: 11px; font-weight: 450; color: var(--analytics-muted); background: var(--analytics-soft); border-bottom: 1px solid var(--analytics-line); }
 .analytics-table td { padding: 13px 14px; border-bottom: 1px solid var(--analytics-line); font-variant-numeric: tabular-nums; }

@@ -8,7 +8,7 @@ vi.mock('@/api/admin/dataAnalytics',()=>({dataAnalyticsAPI:api,analyticsTasksAPI
 vi.mock('@/stores/app',()=>({useAppStore:()=>({showError:vi.fn(),showSuccess:vi.fn()})}))
 vi.mock('../export',()=>({exportAnalytics:api.export}))
 vi.mock('chart.js/auto',()=>({Chart:class {constructor(...args:unknown[]){api.chart(...args)}destroy(){}}}))
-const values:AnalyticsValues = {input:'1000000',output:'0',cache_write:'0',cache_read:'0',tokens:'1000000',requests:'1',metered:'1',fixed:'0',cost:'1',pending:'0',excluded_tokens:'0',input_cost:'1',output_cost:'0',write_cost:'0',read_cost:'0',image_cost:'0',request_cost:'0'}
+const values:AnalyticsValues = {input:'1000000',output:'0',cache_write:'0',cache_read:'0',tokens:'1000000',requests:'1',metered:'1',fixed:'0',cost:'1',pending:'0',excluded_tokens:'0',input_cost:'1',output_cost:'0',write_cost:'0',read_cost:'0',image_cost:'0',request_cost:'0',billed_cost_cny:'9.87654321'}
 const person = {...values,user_id:7,name:'张三',person_id:'person-1',org_ids:['company','center','department'],org_names:['公司','研发中心','平台部'],model:'model',mode:'metered',source_id:1,source:'采购方案',issue:'',attribution:1}
 const orgs = ['company','center','department','team'].map((id,index)=>({
   id,parent:index?['company','center','department'][index-1]!:'' ,
@@ -122,6 +122,44 @@ describe('prototype analytics workflow',()=>{
       expect(wrapper.text()).toContain('维护最新组织与人员目录')
       expect(wrapper.find('[aria-label="组织架构"]').exists()).toBe(false)
       expect(wrapper.find('[aria-label="总体核算进度"]').exists()).toBe(true)
+    }finally{wrapper.unmount()}
+  })
+  it('places the billed amount column right of the actual cost and renders the reported decimal',async()=>{
+    const wrapper=mountView()
+    try{
+      await flushPromises()
+      const departmentHeaders=wrapper.findAll('[aria-label="部门Token与实际成本"] thead th').map(th=>th.text())
+      expect(departmentHeaders).toEqual(['组织名称','目录人数 / 使用','Token 总数','实际成本','计费金额（¥）','Token 占比'])
+      const departmentRow=wrapper.findAll('[aria-label="部门Token与实际成本"] tbody tr')[0]!
+      expect(departmentRow.findAll('td')[4]!.text()).toBe('¥9.88')
+      expect(departmentRow.findAll('td')[4]!.classes()).toContain('num')
+      const billedHeader=wrapper.findAll('[aria-label="部门Token与实际成本"] thead th')[4]!
+      expect(billedHeader.attributes('title')).toBe('用户侧实际扣费金额，已应用分组与用户倍率，与左侧采购成本不是同一口径。')
+      await wrapper.get('#analytics-tab-people').trigger('click');await flushPromises()
+      const peopleHeaders=wrapper.findAll('[aria-label="人员Token与实际成本"] thead th').map(th=>th.text())
+      expect(peopleHeaders).toEqual(['人员 / 来源组织','归属状态','Token 总数','实际成本','计费金额（¥）','Token 占比'])
+      expect(peopleHeaders.indexOf('计费金额（¥）')).toBe(peopleHeaders.indexOf('实际成本')+1)
+      const personRow=wrapper.findAll('[aria-label="人员Token与实际成本"] tbody tr')[0]!
+      expect(personRow.findAll('td')[3]!.text()).toBe('¥1.00')
+      expect(personRow.findAll('td')[4]!.text()).toBe('¥9.88')
+    }finally{wrapper.unmount()}
+  })
+  it('renders ¥0.00 for a missing billed amount and spans all six columns in the empty row',async()=>{
+    const wrapper=mountView()
+    try{
+      await flushPromises()
+      const base=await api.report({year:2026,mode:'month',months:'11'}) as AnalyticsReport
+      const {billed_cost_cny:_omitted,...withoutBilled}=base.people[0]!
+      api.report.mockResolvedValue({...base,people:[withoutBilled as typeof base.people[0]]})
+      await wrapper.get('[aria-label="刷新分析数据"]').trigger('click');await flushPromises()
+      await wrapper.get('#analytics-tab-people').trigger('click');await flushPromises()
+      const row=wrapper.findAll('[aria-label="人员Token与实际成本"] tbody tr')[0]!
+      expect(row.findAll('td')[4]!.text()).toBe('¥0.00')
+      expect(row.text()).not.toContain('null')
+      api.report.mockResolvedValue({...base,people:[]})
+      await wrapper.get('[aria-label="刷新分析数据"]').trigger('click');await flushPromises()
+      const empty=wrapper.get('[aria-label="人员Token与实际成本"] tbody tr td')
+      expect(empty.attributes('colspan')).toBe('6')
     }finally{wrapper.unmount()}
   })
   it('scopes real data by the organization tree and opens a person from the personnel tab',async()=>{

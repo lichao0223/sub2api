@@ -48,6 +48,8 @@ export interface AnalyticsValues {
   input: string; output: string; cache_write: string; cache_read: string; tokens: string; requests: string
   metered: string; fixed: string; cost: string; pending: string; excluded_tokens: string
   input_cost: string; output_cost: string; write_cost: string; read_cost: string; image_cost: string; request_cost: string
+  /** 用户侧实际扣费（已应用分组/用户倍率），按日汇总时的汇率快照折成 CNY，与 cost 口径无关。 */
+  billed_cost_cny: string
 }
 export interface AnalyticsRow extends AnalyticsValues {
   user_id: number; name: string; person_id: string; org_ids: string[]; org_names: string[]

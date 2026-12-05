@@ -10,6 +10,7 @@ const usage = (r: AnalyticsValues) => ({
   'Token总数': tokenText(r.tokens), '输入': tokenText(r.input), '输出': tokenText(r.output),
   '缓存写入': tokenText(r.cache_write), '缓存读取': tokenText(r.cache_read), '请求数': r.requests,
   '按量成本(CNY)': r.metered, '固定成本(CNY)': r.fixed, '总成本(CNY)': r.cost,
+  '计费金额(CNY)': r.billed_cost_cny || '0',
   '不计成本Token': tokenText(r.excluded_tokens), '待核算请求': r.pending,
 })
 const identity = (r: AnalyticsRow) => ({ '姓名': r.name, '组织路径': r.org_names.slice(0, 3).join(' / ') || '待确认归属' })
@@ -60,6 +61,7 @@ export async function buildAnalyticsWorkbook({ report, costs }: AnalyticsExportD
     { '项目': '固定分摊', '内容': '每月每个订阅实例，由当月有有效使用的规范用户均摊；无人使用计公共成本。当前月为暂估，随参与人变化重分摊。' },
     { '项目': 'Token口径', '内容': '输入+输出+缓存写入+缓存读取，包括不计成本模型；使用表以B/M/K显示，趋势及成本组成保留数值。' },
     { '项目': '成本口径', '内容': '人民币采购成本。使用表按所选部门归属；成本组成直接取成本管理的真实总成本组成，为全部账号/订阅实例，不按部门或人员分摊。金额保留精确小数。' },
+    { '项目': '计费金额口径', '内容': '用户侧实际扣费金额（已应用分组/用户倍率），按日汇总时的汇率快照折算人民币，与采购成本不是同一口径，不可相加。超出 13 个月的月份无法补出计费金额。' },
     { '项目': '成本组成统计范围', '内容': costs.map(c => `${c.start_date} 至 ${c.end_date}`).join('；') || '暂无数据' },
     { '项目': '成本组成合计（CNY）', '内容': sumDecimalStrings(costs.map(c => c.total_cost_cny)) },
     { '项目': '核算覆盖', '内容': `${report.coverage.completed_days}/${report.coverage.expected_days}天；待核算${report.coverage.pending_requests}条；${report.coverage.complete ? '完整' : '尚未完整'}` },
