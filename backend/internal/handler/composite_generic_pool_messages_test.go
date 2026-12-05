@@ -196,7 +196,7 @@ func newCompositePoolMessagesHarness(t *testing.T, accounts []*service.Account) 
 		nil, nil,
 		openAIUpstream,                          // httpUpstream：委派链假上游
 		service.NewDeferredService(nil, nil, 0), // deferredService：SIMPLE 模式入账后登记 last_used
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 
 	billingCacheService := service.NewBillingCacheService(nil, nil, nil, nil, nil, nil, cfg, nil)

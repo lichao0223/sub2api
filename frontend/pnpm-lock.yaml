@@ -639,14 +639,6 @@ packages:
     resolution: {integrity: sha512-VKvQSW5AcdoeUy7hJGSmtWqU5gtSX8JdRjeNvWhUVWmIXKWrBcQYKyffmtZAqdWBtLR4xXNS8ZXkUqlN3XtCUw==}
     engines: {node: '>= 22'}
 
-  '@intlify/message-compiler@11.4.25':
-    resolution: {integrity: sha512-VKvQSW5AcdoeUy7hJGSmtWqU5gtSX8JdRjeNvWhUVWmIXKWrBcQYKyffmtZAqdWBtLR4xXNS8ZXkUqlN3XtCUw==}
-    engines: {node: '>= 22'}
-
-  '@intlify/shared@11.4.25':
-    resolution: {integrity: sha512-Q60EqIc54FZHxMNgsud9FwQywPwhCzcB02OTfD8s4popoZn6AV24sV8MQkDzBb0Ll27v3YBp4KGwbbjnEsFEag==}
-    engines: {node: '>= 22'}
-
   '@intlify/shared@11.4.25':
     resolution: {integrity: sha512-Q60EqIc54FZHxMNgsud9FwQywPwhCzcB02OTfD8s4popoZn6AV24sV8MQkDzBb0Ll27v3YBp4KGwbbjnEsFEag==}
     engines: {node: '>= 22'}
@@ -5045,13 +5037,6 @@ snapshots:
     dependencies:
       '@intlify/shared': 11.4.25
       source-map-js: 1.2.2
-
-  '@intlify/message-compiler@11.4.25':
-    dependencies:
-      '@intlify/shared': 11.4.25
-      source-map-js: 1.2.2
-
-  '@intlify/shared@11.4.25': {}
 
   '@intlify/shared@11.4.25': {}
 

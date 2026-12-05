@@ -424,7 +424,7 @@ func newCompositePoolAttemptPolicyRouter(t *testing.T, in attemptPolicyRouterInp
 	openAIGateway := service.NewOpenAIGatewayService(
 		repo, nil, nil, in.userRepo, nil, nil, in.stickyCache, cfg, nil, concurrencyService,
 		billingService, nil, billingCache, in.upstream, deferred,
-		nil, nil, pricingResolver, channelSvc, nil, nil, &attemptPolicyQuotaRepo{},
+		nil, nil, nil, pricingResolver, channelSvc, nil, nil, &attemptPolicyQuotaRepo{},
 	)
 
 	handlers := &handler.Handlers{
