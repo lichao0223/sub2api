@@ -15,10 +15,10 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-var analyticsValueKeys = []string{"input", "output", "cache_write", "cache_read", "tokens", "requests", "metered", "fixed", "cost", "pending", "input_cost", "output_cost", "write_cost", "read_cost", "image_cost", "request_cost", "excluded_tokens"}
+var analyticsValueKeys = []string{"input", "output", "cache_write", "cache_read", "tokens", "requests", "metered", "fixed", "cost", "pending", "input_cost", "output_cost", "write_cost", "read_cost", "image_cost", "request_cost", "billed_cost_cny", "excluded_tokens"}
 
 func analyticsValueMap(v service.AnalyticsValues) map[string]decimal.Decimal {
-	raw := []string{v.Input, v.Output, v.CacheWrite, v.CacheRead, v.Tokens, v.Requests, v.Metered, v.Fixed, v.Cost, v.Pending, v.InputCost, v.OutputCost, v.WriteCost, v.ReadCost, v.ImageCost, v.RequestCost, v.Excluded}
+	raw := []string{v.Input, v.Output, v.CacheWrite, v.CacheRead, v.Tokens, v.Requests, v.Metered, v.Fixed, v.Cost, v.Pending, v.InputCost, v.OutputCost, v.WriteCost, v.ReadCost, v.ImageCost, v.RequestCost, v.BilledCostCNY, v.Excluded}
 	out := map[string]decimal.Decimal{}
 	for i, key := range analyticsValueKeys {
 		out[key], _ = decimal.NewFromString(raw[i])
@@ -31,7 +31,8 @@ func analyticsValues(v map[string]decimal.Decimal) service.AnalyticsValues {
 		Input: v["input"].String(), Output: v["output"].String(), CacheWrite: v["cache_write"].String(), CacheRead: v["cache_read"].String(),
 		Tokens: v["tokens"].String(), Requests: v["requests"].String(), Metered: v["metered"].String(), Fixed: v["fixed"].String(),
 		Cost: v["cost"].String(), Pending: v["pending"].String(), InputCost: v["input_cost"].String(), OutputCost: v["output_cost"].String(),
-		WriteCost: v["write_cost"].String(), ReadCost: v["read_cost"].String(), ImageCost: v["image_cost"].String(), RequestCost: v["request_cost"].String(), Excluded: v["excluded_tokens"].String(),
+		WriteCost: v["write_cost"].String(), ReadCost: v["read_cost"].String(), ImageCost: v["image_cost"].String(), RequestCost: v["request_cost"].String(),
+		BilledCostCNY: v["billed_cost_cny"].String(), Excluded: v["excluded_tokens"].String(),
 	}
 }
 
@@ -124,7 +125,7 @@ func (r *dataAnalyticsRepository) AnalyticsReport(ctx context.Context, q service
 	rows, err = tx.QueryContext(ctx, `SELECT m.user_id,m.attribution,COALESCE(a.person_id,''),COALESCE(a.name,u.username,'用户#'||m.user_id),
 		COALESCE(a.org_ids,'{}'::text[]),COALESCE(a.org_names,'{}'::text[]),m.model,m.mode,m.source_id,MAX(m.source),m.issue,
 		SUM(input)::text,SUM(output)::text,SUM(cache_write)::text,SUM(cache_read)::text,SUM(requests)::text,
-		SUM(input_cost)::text,SUM(output_cost)::text,SUM(write_cost)::text,SUM(read_cost)::text,SUM(image_cost)::text,SUM(request_cost)::text,SUM(fixed)::text
+		SUM(input_cost)::text,SUM(output_cost)::text,SUM(write_cost)::text,SUM(read_cost)::text,SUM(image_cost)::text,SUM(request_cost)::text,SUM(billed_cost_cny)::text,SUM(fixed)::text
 		FROM analytics_monthly m LEFT JOIN analytics_assignments a ON a.id=m.attribution LEFT JOIN users u ON u.id=m.user_id
 		WHERE m.day=ANY($1::date[]) AND m.generation=($2::jsonb->>m.day::text)::bigint
 		  AND ($3::bigint=0 OR m.user_id=$3)
@@ -139,7 +140,7 @@ func (r *dataAnalyticsRepository) AnalyticsReport(ctx context.Context, q service
 		var row service.AnalyticsRow
 		var ids, names pq.StringArray
 		err := rows.Scan(&row.UserID, &row.Attribution, &row.PersonID, &row.Name, &ids, &names, &row.Model, &row.Mode, &row.SourceID, &row.Source, &row.Issue,
-			&row.Input, &row.Output, &row.CacheWrite, &row.CacheRead, &row.Requests, &row.InputCost, &row.OutputCost, &row.WriteCost, &row.ReadCost, &row.ImageCost, &row.RequestCost, &row.Fixed)
+			&row.Input, &row.Output, &row.CacheWrite, &row.CacheRead, &row.Requests, &row.InputCost, &row.OutputCost, &row.WriteCost, &row.ReadCost, &row.ImageCost, &row.RequestCost, &row.BilledCostCNY, &row.Fixed)
 		if err != nil {
 			_ = rows.Close()
 			return nil, err
@@ -414,7 +415,7 @@ func analyticsPersonMonths(ctx context.Context, tx *sql.Tx, q service.AnalyticsQ
 		COALESCE(SUM(m.cache_write),0)::text,COALESCE(SUM(m.cache_read),0)::text,COALESCE(SUM(m.requests),0)::text,
 		COALESCE(SUM(m.input_cost),0)::text,COALESCE(SUM(m.output_cost),0)::text,
 		COALESCE(SUM(m.write_cost),0)::text,COALESCE(SUM(m.read_cost),0)::text,
-		COALESCE(SUM(m.image_cost),0)::text,COALESCE(SUM(m.request_cost),0)::text,COALESCE(SUM(m.fixed),0)::text,
+		COALESCE(SUM(m.image_cost),0)::text,COALESCE(SUM(m.request_cost),0)::text,COALESCE(SUM(m.billed_cost_cny),0)::text,COALESCE(SUM(m.fixed),0)::text,
 		COALESCE(SUM(CASE WHEN m.mode='excluded' THEN m.input+m.output+m.cache_write+m.cache_read ELSE 0 END),0)::text,
 		COALESCE(SUM(CASE WHEN m.issue<>'' THEN m.requests ELSE 0 END),0)::text
 	FROM publications p LEFT JOIN facts m ON m.day=p.month AND m.generation=p.generation
@@ -428,7 +429,7 @@ func analyticsPersonMonths(ctx context.Context, tx *sql.Tx, q service.AnalyticsQ
 	for rows.Next() {
 		var month service.AnalyticsPersonMonth
 		if err := rows.Scan(&month.Month, &month.Generation, &month.Input, &month.Output, &month.CacheWrite, &month.CacheRead, &month.Requests,
-			&month.InputCost, &month.OutputCost, &month.WriteCost, &month.ReadCost, &month.ImageCost, &month.RequestCost, &month.Fixed, &month.Excluded, &month.Pending); err != nil {
+			&month.InputCost, &month.OutputCost, &month.WriteCost, &month.ReadCost, &month.ImageCost, &month.RequestCost, &month.BilledCostCNY, &month.Fixed, &month.Excluded, &month.Pending); err != nil {
 			return nil, err
 		}
 		values := analyticsValueMap(month.AnalyticsValues)

@@ -170,7 +170,10 @@ type AnalyticsValues struct {
 	ReadCost    string `json:"read_cost"`
 	ImageCost   string `json:"image_cost"`
 	RequestCost string `json:"request_cost"`
-	Excluded    string `json:"excluded_tokens"`
+	// BilledCostCNY is usage_logs.actual_cost converted at the rate snapshotted
+	// when the day was aggregated; it is independent of metered/fixed cost.
+	BilledCostCNY string `json:"billed_cost_cny"`
+	Excluded      string `json:"excluded_tokens"`
 }
 
 type AnalyticsRow struct {

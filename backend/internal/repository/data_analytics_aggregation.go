@@ -15,7 +15,7 @@ import (
 )
 
 const analyticsDimensions = "day,user_id,attribution,model,mode,source_id,source,issue"
-const analyticsMeasures = "input,output,cache_write,cache_read,requests,valid_requests,input_cost,output_cost,write_cost,read_cost,image_cost,request_cost"
+const analyticsMeasures = "input,output,cache_write,cache_read,requests,valid_requests,input_cost,output_cost,write_cost,read_cost,image_cost,request_cost,billed_cost_cny"
 
 // shortcut: live cost changes may lag up to 5 minutes; use incremental buckets for tighter freshness.
 const analyticsNextDayQuery = `SELECT d.day,d.version,d.reason,d.source_change_from
@@ -226,6 +226,9 @@ func (r *dataAnalyticsRepository) RunAnalyticsBatch(ctx context.Context) (more b
 		}
 		return true, tx.Commit()
 	}
+	if err := snapshotAnalyticsExchangeRate(ctx, tx); err != nil {
+		return false, err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM analytics_daily WHERE day=$1::date`, date); err != nil {
 		return false, err
 	}
@@ -292,6 +295,50 @@ func (r *dataAnalyticsRepository) RunAnalyticsBatch(ctx context.Context) (more b
 		return false, err
 	}
 	return true, nil
+}
+
+// analyticsMaxExchangeRate is the largest value NUMERIC(20,8) can hold.
+var analyticsMaxExchangeRate = decimal.RequireFromString("999999999999.99999999")
+
+// snapshotAnalyticsExchangeRate pins the configured USD→CNY rate for the batch
+// that is about to aggregate days, so later rate changes never move history.
+// It only rewrites the row when the value actually changes, and an unreadable
+// or out-of-range setting keeps the previous valid snapshot instead of clearing it.
+func snapshotAnalyticsExchangeRate(ctx context.Context, tx *sql.Tx) error {
+	var configured sql.NullString
+	err := tx.QueryRowContext(ctx, `SELECT value FROM settings WHERE key=$1`, service.SettingKeyTokenRankingUSDToCNYRate).Scan(&configured)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		return err
+	}
+	if !configured.Valid {
+		return nil
+	}
+	rate, ok := analyticsExchangeRate(configured.String)
+	if !ok {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE analytics_runtime_state SET usd_to_cny_rate=$1::numeric
+		WHERE id=1 AND usd_to_cny_rate IS DISTINCT FROM $1::numeric`, rate.StringFixed(8))
+	return err
+}
+
+// analyticsExchangeRate accepts only finite, positive values that fit the
+// snapshot column; NaN, ±Inf, zero, negatives and overflow are rejected.
+// Rounding to the column scale can still cross the maximum, so the check runs
+// on the rounded value that is actually stored.
+func analyticsExchangeRate(raw string) (decimal.Decimal, bool) {
+	parsed, err := decimal.NewFromString(strings.TrimSpace(raw))
+	if err != nil || !parsed.IsPositive() {
+		return decimal.Zero, false
+	}
+	rate := parsed.Round(8)
+	if !rate.IsPositive() || rate.GreaterThan(analyticsMaxExchangeRate) {
+		return decimal.Zero, false
+	}
+	return rate, true
 }
 
 func analyticsBatchFailure(err error) (string, time.Duration) {
