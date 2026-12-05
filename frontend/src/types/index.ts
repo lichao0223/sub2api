@@ -543,7 +543,7 @@ export interface PaginationConfig {
 
 // ==================== API Key & Group Types ====================
 
-export type GroupPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'volcengine' | 'qoder' | 'opencode_go' | 'typesafe' | 'command_code' | 'cline' | 'composite'
+export type GroupPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'volcengine' | 'qoder' | 'opencode_go' | 'typesafe' | 'command_code' | 'cline' | 'ollama_cloud' | 'composite'
 
 export type VideoModelPrices = Record<string, Record<string, number>>
 
@@ -691,7 +691,7 @@ export type CompositeRouteEndpoint =
   | 'images'
   | 'gemini'
 
-export type CompositeRouteSource = 'route' | 'detector' | string
+export type CompositeRouteSource = 'route' | 'account_model' | 'account_pool' | 'detector' | string
 
 export interface CompositeModelRoute {
   id: number
@@ -736,6 +736,7 @@ export interface CompositeRouteDecision {
   public_model: string
   target_platform: Exclude<GroupPlatform, 'composite'> | ''
   upstream_model: string
+  candidate_platforms?: Array<Exclude<GroupPlatform, 'composite'>>
   endpoint: CompositeRouteEndpoint
   route?: CompositeModelRoute
   reason?: string
@@ -942,7 +943,13 @@ export interface UpdateGroupRequest {
 
 // ==================== Account & Proxy Types ====================
 
-export type AccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'volcengine' | 'qoder' | 'opencode_go' | 'typesafe' | 'command_code' | 'cline'
+/** 前端内置专属界面（图标、配色、表单等）的平台。 */
+export type KnownAccountPlatform = 'anthropic' | 'openai' | 'gemini' | 'antigravity' | 'grok' | 'kimi' | 'zhipu' | 'deepseek' | 'minimax' | 'volcengine' | 'qoder' | 'opencode_go' | 'typesafe' | 'command_code' | 'cline' | 'ollama_cloud'
+/**
+ * 账号平台：内置平台，或后端平台清单中新登记的平台（任意字符串）。
+ * `string & {}` 保留内置平台的字面量补全。
+ */
+export type AccountPlatform = KnownAccountPlatform | (string & {})
 export type AccountType = 'oauth' | 'setup-token' | 'apikey' | 'upstream' | 'bedrock' | 'service_account'
 export type OAuthAddMethod = 'oauth' | 'setup-token'
 export type ProxyProtocol = 'http' | 'https' | 'socks5' | 'socks5h'
@@ -1174,6 +1181,12 @@ export interface OllamaCloudUsageSnapshot {
 export interface OllamaCloudUsageState {
   account_id: number
   eligible: boolean
+  /** eligible=false 的原因码（后端 EligibleReason，"" 缺省表示合格）。 */
+  eligible_reason?: 'platform_not_eligible' | 'wrong_account_type' | 'unsupported_base_url'
+  /** 双额度模式：legacy=5h/7d 滚动窗口，credits=月度美元信用池；非 ollama_cloud 平台缺省。 */
+  mode?: 'ollama_legacy' | 'ollama_credits'
+  /** credits 模式的月度信用池（USD，credentials.monthly_credit_usd）；未录入时缺省。 */
+  monthly_credit_usd?: number
   configured: boolean
   auto_refresh_enabled: boolean
   encryption_key_configured: boolean

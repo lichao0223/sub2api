@@ -22,7 +22,10 @@ export const GROUP_PLATFORM_OPTIONS: PlatformOption<GroupPlatform>[] = reactive(
 watchSyncEffect(() => {
   const concrete = listPlatforms().map(spec => ({ value: spec.id as AccountPlatform, label: spec.display_name }))
   CONCRETE_PLATFORM_OPTIONS.splice(0, CONCRETE_PLATFORM_OPTIONS.length, ...concrete)
-  GROUP_PLATFORM_OPTIONS.splice(0, GROUP_PLATFORM_OPTIONS.length, ...concrete, {
+  // ponytail: 目录是后端平台清单的镜像，可能先于 GroupPlatform 联合类型新增平台；
+  // 收窄到 GroupPlatform 只影响下拉选项的静态类型，运行期仍按目录展示。
+  const groupConcrete = concrete as PlatformOption<GroupPlatform>[]
+  GROUP_PLATFORM_OPTIONS.splice(0, GROUP_PLATFORM_OPTIONS.length, ...groupConcrete, {
     value: 'composite',
     label: 'Composite'
   })

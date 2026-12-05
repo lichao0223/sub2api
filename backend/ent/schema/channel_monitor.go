@@ -35,8 +35,11 @@ func (ChannelMonitor) Fields() []ent.Field {
 			NotEmpty().
 			MaxLen(100),
 		field.Enum("provider").
+			// Fork: volcengine / qoder 是本 Fork 新增的 OpenAI 协议平台，必须与迁移
+			// 243 的 CHECK 保持同一份白名单。
 			Values("openai", "anthropic", "gemini", "grok",
-				"antigravity", "kimi", "zhipu", "deepseek", "minimax", "opencode_go"),
+				"antigravity", "kimi", "zhipu", "deepseek", "minimax",
+				"volcengine", "qoder", "opencode_go", "ollama_cloud"),
 		// check_mode: 'probe' | 'quota' | 'quota_probe'
 		//   probe       - LLM 探活（默认，原有行为）
 		//   quota       - 仅查关联账号的用量/余额（零 LLM 成本；endpoint/api_key 可空）
