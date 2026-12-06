@@ -335,7 +335,7 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 					accountReleaseFunc()
 				}
 			}()
-// 池请求的 attempt 局部 ctx 携带选中平台：forward 内渠道定价作用域与
+			// 池请求的 attempt 局部 ctx 携带选中平台：forward 内渠道定价作用域与
 			// 计费 QuotaPlatform 跟随实际平台，不写回 c.Request。
 			forwardCtx := c.Request.Context()
 			if isPoolAttempt {

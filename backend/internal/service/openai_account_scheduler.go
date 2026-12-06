@@ -1819,7 +1819,7 @@ func (s *defaultOpenAIAccountScheduler) isAccountRequestCompatibleReason(ctx con
 	if req.RequirePrivacySet && !account.IsPrivacySet() {
 		return false, "privacy_not_set"
 	}
-// composite account_pool：候选池 immutable，粘性/previous_response_id/抢槽后
+	// composite account_pool：候选池 immutable，粘性/previous_response_id/抢槽后
 	// 复检都必须重新校验池成员资格，防止池外账号经复检路径混入（池塌缩）。
 	if openAICompositePoolActive(ctx) && !openAICompositePoolAllowsAccount(ctx, account) {
 		return false, "platform_mismatch"

@@ -852,7 +852,7 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		cacheTTLOverridden = (result.Usage.CacheCreation5mTokens + result.Usage.CacheCreation1hTokens) > 0
 	}
 
-multiplier, imageMultiplier, pricingAt := s.recordUsageMultipliers(ctx, pricingAPIKey, user, input.PricingAt)
+	multiplier, imageMultiplier, pricingAt := s.recordUsageMultipliers(ctx, pricingAPIKey, user, input.PricingAt)
 	billingModel := s.recordUsageBillingModel(ctx, pricingAPIKey, account, result, input.ChannelUsageFields)
 	cacheStorageCost := s.cacheStorageCost(result, billingModel)
 
@@ -874,7 +874,7 @@ multiplier, imageMultiplier, pricingAt := s.recordUsageMultipliers(ctx, pricingA
 		result.UpstreamResponseModelConflict,
 		result.ImageCount > 0 || result.AudioUsage != nil || result.SearchCount > 0 || result.CacheStorageTokenHours > 0,
 	); responseModel != "" && !strings.EqualFold(responseModel, strings.TrimSpace(billingModel)) {
-if identified, responseChannelPriced := s.hasIdentifiedResponseModelPricing(ctx, responseModel, pricingAPIKey); identified &&
+		if identified, responseChannelPriced := s.hasIdentifiedResponseModelPricing(ctx, responseModel, pricingAPIKey); identified &&
 			(!accountServesHostedModels(account) || !strings.Contains(strings.ToLower(responseModel), "claude") || responseChannelPriced) {
 			responseCost := s.calculateRecordUsageCost(ctx, result, pricingAPIKey, responseModel, multiplier, imageMultiplier, pricingAt)
 			baselineChannelPriced := s.resolveChannelPricing(ctx, billingModel, pricingAPIKey) != nil

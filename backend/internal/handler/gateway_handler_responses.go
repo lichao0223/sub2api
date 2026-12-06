@@ -488,7 +488,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 			result = adaptOpenAIForwardResultToForwardResult(openAIResult)
 			err = delegateErr
 		} else {
-result, err = h.forwardWithMultimodal(
+			result, err = h.forwardWithMultimodal(
 				attemptCtx, c, account, apiKey, subscription, forwardBody,
 				func(preparedBody []byte) (*service.ForwardResult, error) {
 					return h.gatewayService.ForwardAsResponses(attemptCtx, c, account, preparedBody, parsedReq)

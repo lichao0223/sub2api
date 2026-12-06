@@ -267,7 +267,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	user := input.User
 	account := input.Account
 	subscription := input.Subscription
-pricingAPIKey := apiKeyForPricingGroup(apiKey, input.PricingGroupID)
+	pricingAPIKey := apiKeyForPricingGroup(apiKey, input.PricingGroupID)
 	// 配额平台在入口即回退到选中账号平台（含 RecordCyberPolicyUsageLog 等缺省调用方），
 	// 使 usagePricingContext 的渠道定价作用域与下方 user×platform 配额扣减严格同源。
 	quotaPlatform := input.QuotaPlatform
