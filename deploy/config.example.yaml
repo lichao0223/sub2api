@@ -585,6 +585,19 @@ gateway:
   # Non-streaming Images JSON keepalive interval (seconds), 0=disable; commits HTTP 200 after the first heartbeat
   # 图片非流式 JSON keepalive 间隔（秒），0=禁用；首个心跳后 HTTP 状态会固化为 200
   image_nonstream_keepalive_interval: 0
+  # Extra model names accepted as image models on /v1/images/generations and
+  # /v1/images/edits (exact match, case-insensitive). The endpoint otherwise only
+  # accepts gpt-image-*, grok-imagine* and gemini-*-image. List a name here when a
+  # self-hosted compatible upstream calls its image model something else, e.g.
+  # qwen2.1-image. Declared models are routed to API-key accounts only, because
+  # the ChatGPT/Codex OAuth pipeline cannot serve non-OpenAI image models.
+  # Env: GATEWAY_IMAGE_MODEL_ALIASES="qwen2.1-image,flux-dev"
+  # 额外认定为生图模型的模型名（精确匹配、忽略大小写）。/v1/images/* 默认只接受
+  # gpt-image-*、grok-imagine* 与 gemini-*-image；自建兼容上游用其他名字（如
+  # qwen2.1-image）时在此列出。列出的模型只会被调度到 API Key 账号，因为
+  # ChatGPT/Codex OAuth 管线无法服务非 OpenAI 的生图模型。
+  # 环境变量：GATEWAY_IMAGE_MODEL_ALIASES="qwen2.1-image,flux-dev"
+  image_model_aliases: []
   # Image generation independent concurrency limiter (process-local, default disabled)
   # 图片生成独立并发限制（进程级，默认关闭；多实例总上限约为实例数×该值）
   image_concurrency:

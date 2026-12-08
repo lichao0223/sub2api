@@ -1149,6 +1149,11 @@ type GatewayConfig struct {
 	OpenAIProxyStreamCircuit GatewayOpenAIProxyStreamCircuitConfig `mapstructure:"openai_proxy_stream_circuit"`
 	// ImageConcurrency: 图片生成独立并发限制配置（默认关闭）
 	ImageConcurrency ImageConcurrencyConfig `mapstructure:"image_concurrency"`
+	// ImageModelAliases: 额外认定为生图模型的模型名（精确匹配）。
+	// /v1/images/* 端点默认只接受内建的三类生图模型族（gpt-image-*、
+	// grok-imagine*、gemini-*-image）；自建上游用别的名字（如 qwen2.1-image）
+	// 时在 GATEWAY_IMAGE_MODEL_ALIASES 里列出，逗号分隔。
+	ImageModelAliases []string `mapstructure:"image_model_aliases"`
 
 	// HTTP 上游连接池配置（性能优化：支持高并发场景调优）
 	// MaxIdleConns: 所有主机的最大空闲连接总数
@@ -2765,6 +2770,7 @@ func setDefaults() {
 	viper.SetDefault("gateway.image_stream_data_interval_timeout", 900)
 	viper.SetDefault("gateway.image_stream_keepalive_interval", 10)
 	viper.SetDefault("gateway.image_nonstream_keepalive_interval", 0)
+	viper.SetDefault("gateway.image_model_aliases", []string{})
 	viper.SetDefault("gateway.max_line_size", 500*1024*1024)
 	viper.SetDefault("gateway.sse_queue_max_bytes", int64(8*1024*1024))
 	viper.SetDefault("gateway.sse_event_max_bytes", int64(0))

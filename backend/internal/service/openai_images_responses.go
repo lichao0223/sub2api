@@ -1838,11 +1838,15 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesOAuth(
 	if requestModel == "" {
 		requestModel = "gpt-image-2"
 	}
-	if err := validateOpenAIImagesModel(requestModel); err != nil {
+	// OAuth/Codex 管线只认 OpenAI 自家生图模型，刻意不传 gateway.image_model_aliases：
+	// 配置的兼容别名由 ParseOpenAIImagesRequest 钉成 APIKey 能力，调度器不会把
+	// OAuth / setup-token 账号选给它，因此走到这里仍应原样拒绝，而不是被别名放行
+	// 后送进必然 400 的 Codex 上游。
+	if err := validateOpenAIImagesModel(requestModel, nil); err != nil {
 		return nil, err
 	}
 	upstreamModel := account.GetMappedModel(requestModel)
-	if err := validateOpenAIImagesModel(upstreamModel); err != nil {
+	if err := validateOpenAIImagesModel(upstreamModel, nil); err != nil {
 		return nil, err
 	}
 	direct := usesCodexDirectImages(upstreamModel) && !isOpenAIImagesForceResponses(ctx)

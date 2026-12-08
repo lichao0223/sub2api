@@ -267,11 +267,18 @@ func (s *OpenAIGatewayService) ParseOpenAIImagesRequest(c *gin.Context, body []b
 			req.Model = model
 		}
 	}
-	if err := validateCompatibleImagesModel(req.Model); err != nil {
+	if err := validateCompatibleImagesModel(req.Model, s.configuredImageModelAliases()); err != nil {
 		return nil, err
 	}
 	req.SizeTier = normalizeOpenAIImageSizeTier(req.Size)
 	req.RequiredCapability = classifyOpenAIImagesCapability(req)
+	// 配置声明的兼容生图模型名（如 qwen2.1-image）只可能由 API Key 账号承载：
+	// ChatGPT/Codex OAuth 管线只认 OpenAI 自家生图模型，选到 OAuth 账号等于拿
+	// 一次必然 400 的上游调用换一个冷却。这里把能力钉死成 APIKey，让调度器
+	// 直接排除 OAuth / setup-token 账号，而不是先选号再失败。
+	if isConfiguredImageModel(req.Model, s.configuredImageModelAliases()) {
+		req.RequiredCapability = OpenAIImagesCapabilityAPIKey
+	}
 	return req, nil
 }
 
@@ -633,15 +640,38 @@ func isGrokImageGenerationModel(model string) bool {
 		strings.HasPrefix(model, "grok-imagine-image")
 }
 
-func validateOpenAIImagesModel(model string) error {
+func validateOpenAIImagesModel(model string, extraModels []string) error {
 	model = strings.TrimSpace(model)
 	if isOpenAIImageGenerationModel(model) {
+		return nil
+	}
+	if isConfiguredImageModel(model, extraModels) {
 		return nil
 	}
 	if model == "" {
 		return fmt.Errorf("images endpoint requires an image model")
 	}
 	return fmt.Errorf("images endpoint requires an image model, got %q", model)
+}
+
+// isConfiguredImageModel reports whether model is listed in
+// gateway.image_model_aliases. Operators self-hosting a compatible upstream
+// name their image model whatever it is called there (qwen2.1-image, flux-dev,
+// ...), and no prefix rule can recognize those without also admitting text
+// models that merely end in -image. An explicit list keeps the endpoint closed
+// by default: unknown names are still rejected instead of being pushed at an
+// upstream that will bill for them or 400.
+func isConfiguredImageModel(model string, extraModels []string) bool {
+	model = strings.TrimSpace(model)
+	if model == "" {
+		return false
+	}
+	for _, candidate := range extraModels {
+		if strings.EqualFold(strings.TrimSpace(candidate), model) {
+			return true
+		}
+	}
+	return false
 }
 
 // Keep this separate from isOpenAIImageGenerationModel: that predicate also
@@ -652,17 +682,42 @@ func isGeminiCompatibleImageModel(model string) bool {
 		(strings.HasSuffix(model, "-image") || strings.Contains(model, "-image-"))
 }
 
-func validateCompatibleImagesModel(model string) error {
+func validateCompatibleImagesModel(model string, extraModels []string) error {
 	if isGeminiCompatibleImageModel(model) {
 		return nil
 	}
-	return validateOpenAIImagesModel(model)
+	return validateOpenAIImagesModel(model, extraModels)
+}
+
+// configuredImageModelAliases returns gateway.image_model_aliases, or nil when
+// the service carries no config (tests construct bare services).
+func (s *OpenAIGatewayService) configuredImageModelAliases() []string {
+	if s == nil || s.cfg == nil {
+		return nil
+	}
+	return s.cfg.Gateway.ImageModelAliases
 }
 
 // RequiredCapabilityForModel also applies the API-key-only fence when channel
 // mapping introduces a compatible provider model after request parsing.
 func (req *OpenAIImagesRequest) RequiredCapabilityForModel(model string) OpenAIImagesCapability {
 	if isGeminiCompatibleImageModel(model) {
+		return OpenAIImagesCapabilityAPIKey
+	}
+	return req.RequiredCapability
+}
+
+// RequiredCapabilityForUpstreamModel applies the API-key-only fence to both the
+// models this service recognizes as compatible-provider image models: Gemini's
+// -image family and the operator-declared gateway.image_model_aliases. Neither
+// can be served by the ChatGPT/Codex OAuth pipeline, which only accepts OpenAI's
+// own image models, so sending them to an OAuth account would burn a request on
+// a guaranteed upstream 400.
+func (s *OpenAIGatewayService) RequiredCapabilityForUpstreamModel(req *OpenAIImagesRequest, model string) OpenAIImagesCapability {
+	if req == nil {
+		return OpenAIImagesCapabilityAPIKey
+	}
+	if isGeminiCompatibleImageModel(model) || isConfiguredImageModel(model, s.configuredImageModelAliases()) {
 		return OpenAIImagesCapabilityAPIKey
 	}
 	return req.RequiredCapability
@@ -776,11 +831,12 @@ func (s *OpenAIGatewayService) forwardOpenAIImagesAPIKey(
 	if mapped := strings.TrimSpace(channelMappedModel); mapped != "" {
 		requestModel = mapped
 	}
-	if err := validateCompatibleImagesModel(requestModel); err != nil {
+	aliases := s.configuredImageModelAliases()
+	if err := validateCompatibleImagesModel(requestModel, aliases); err != nil {
 		return nil, err
 	}
 	upstreamModel := account.GetMappedModel(requestModel)
-	if err := validateCompatibleImagesModel(upstreamModel); err != nil {
+	if err := validateCompatibleImagesModel(upstreamModel, aliases); err != nil {
 		return nil, err
 	}
 	SetOpsUpstreamModel(c, upstreamModel)
