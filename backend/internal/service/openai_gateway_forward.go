@@ -1237,7 +1237,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 				(upstreamCode == "thinking_signature_invalid" &&
 					strings.Contains(upstreamMsg, "The encrypted content") &&
 					strings.Contains(upstreamMsg, "could not be verified") &&
-					strings.Contains(upstreamMsg, "could not be decrypted or parsed"))
+					strings.Contains(upstreamMsg, "could not be decrypted or parsed")) ||
+				// ponytail: opaque MaaS 400 不指名字段，只能靠报错族 + 请求体确实带密文
+				// 两项合判；宁可漏判（原样上抛真实请求错误）也不误判成可重试。
+				isOpenAIOpaqueEncryptedContentRejection(resp.StatusCode, body, respBody)
 			if !httpInvalidEncryptedContentRetryTried && resp.StatusCode == http.StatusBadRequest && invalidEncryptedContentError {
 				decoded, decodeErr := ensureReqBody()
 				if decodeErr != nil {
