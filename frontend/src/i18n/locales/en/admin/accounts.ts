@@ -722,6 +722,11 @@ export default {
         responsesModeForceChatCompletions: 'Force Chat Completions',
         responsesModeTextDisabledHint:
           'Not applicable when the Responses / Chat Completions endpoint is not enabled.',
+        reasoningContentReplay: 'reasoning.content replay',
+        reasoningContentReplayDesc:
+          'Only applies to the /v1/responses replay path of OpenAI accounts. By default the gateway strips the content (visible reasoning) of replayed reasoning items because the official OpenAI API accepts only an empty array; choose preserve for compatible / relay upstreams that need reasoning content replayed.',
+        reasoningContentReplayStrip: 'Strip (default, official OpenAI)',
+        reasoningContentReplayPreserve: 'Preserve (compatible / relay upstreams)',
         imagesUrlToB64Json: 'Image result URL to base64',
         imagesUrlToB64JsonDesc:
           'Only applies to non-streaming Images responses of OpenAI API Key accounts. When an upstream image item has a url but no b64_json, the gateway downloads the url and fills b64_json with its base64 content (url is kept) for clients built on the official API; the response is returned unchanged if the download fails.',

@@ -855,6 +855,11 @@ export default {
         responsesModeForceResponses: '强制 Responses',
         responsesModeForceChatCompletions: '强制 Chat Completions',
         responsesModeTextDisabledHint: '未启用 Responses / Chat Completions 端点时，此设置不适用。',
+        reasoningContentReplay: 'reasoning.content 回放',
+        reasoningContentReplayDesc:
+          '仅对 OpenAI 账号的 /v1/responses 回放链路生效。默认剥离历史 reasoning 项的 content（可见思维链，OpenAI 官方只接受空数组）；上游为兼容 / 中转站且需要回放思维链时改为保留。',
+        reasoningContentReplayStrip: '剥离（默认，OpenAI 官方）',
+        reasoningContentReplayPreserve: '保留（兼容 / 中转上游）',
         imagesUrlToB64Json: '生图结果 URL 转 base64',
         imagesUrlToB64JsonDesc:
           '仅对 OpenAI API Key 的 Images 非流式响应生效。上游返回的图片缺少 b64_json 但带 url 时，网关下载该 url 并以 base64 回填 b64_json（url 保留），兼容按官方接口实现的客户端；下载失败则原样返回。',

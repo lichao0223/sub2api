@@ -1585,6 +1585,43 @@ describe('EditAccountModal', () => {
     expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.openai_responses_supported).toBe(false)
   })
 
+  it('submits OpenAI APIKey reasoning.content replay mode', async () => {
+    const account = buildAccount()
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    const replaySelect = wrapper.get<HTMLSelectElement>('[data-testid="openai-reasoning-content-replay-select"]')
+    expect(replaySelect.element.value).toBe('strip')
+
+    await replaySelect.setValue('preserve')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.openai_reasoning_content_replay).toBe('preserve')
+  })
+
+  it('drops OpenAI APIKey reasoning.content replay override when switched back to strip', async () => {
+    const account = buildAccount()
+    account.extra = { openai_reasoning_content_replay: 'preserve' }
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    const replaySelect = wrapper.get<HTMLSelectElement>('[data-testid="openai-reasoning-content-replay-select"]')
+    expect(replaySelect.element.value).toBe('preserve')
+
+    await replaySelect.setValue('strip')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_reasoning_content_replay')
+  })
+
   it('submits the account upstream billing auto-probe setting', async () => {
     const account = buildAccount()
     updateAccountMock.mockReset()

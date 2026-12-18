@@ -1608,6 +1608,7 @@ export interface CodexUsageSnapshot {
 
 export type OpenAICompactMode = 'auto' | 'force_on' | 'force_off'
 export type OpenAIResponsesMode = 'auto' | 'force_responses' | 'force_chat_completions'
+export type OpenAIReasoningContentReplay = 'strip' | 'preserve'
 export type OpenAIEndpointCapability = 'chat_completions' | 'embeddings' | 'seedance'
 
 export interface OpenAICompactState {
@@ -1621,6 +1622,7 @@ export interface OpenAICompactState {
 export interface OpenAIResponsesState {
   openai_responses_mode?: OpenAIResponsesMode
   openai_responses_supported?: boolean
+  openai_reasoning_content_replay?: OpenAIReasoningContentReplay
 }
 
 export interface CreateAccountRequest {
