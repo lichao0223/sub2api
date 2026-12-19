@@ -113,3 +113,47 @@ func TestAnalyticsPartitionRetentionWaitsForAggregation(t *testing.T) {
 	require.NoError(t, blocker.Rollback())
 	require.NoError(t, repo.dropUsageLogsPartition(ctx, "usage_logs_all"))
 }
+
+func TestAnalyticsPartitionRetentionAllowsPendingRequests(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	db := analyticsPartitionRetentionFixture(t, ctx)
+	repo := newDashboardAggregationRepositoryWithSQL(db)
+
+	// A day whose accounting left pending (uncostable) requests must not block
+	// retention cleanup; only a missing bucket or a dirty day may hold it back.
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO analytics_daily
+		SELECT f.* FROM usage_logs u CROSS JOIN LATERAL analytics_resolve_log(u) f;
+		INSERT INTO analytics_bucket_state(day,computed_at,request_count,pending_count)
+		SELECT day,NOW(),SUM(requests),SUM(requests) FILTER (WHERE issue<>'') FROM analytics_daily GROUP BY day;
+		DELETE FROM analytics_dirty_days;
+	`)
+	require.NoError(t, err)
+	var pending int64
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT COALESCE(SUM(pending_count),0) FROM analytics_bucket_state").Scan(&pending))
+	require.Greater(t, pending, int64(0), "fixture must produce pending requests")
+
+	require.NoError(t, repo.cleanupUsageLogsBatches(ctx, time.Now()))
+	var count int
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM usage_logs").Scan(&count))
+	require.Equal(t, 0, count, "pending accounting must not block raw request cleanup")
+	var tokens, archived int64
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT SUM(input)::bigint FROM analytics_archived_daily").Scan(&tokens))
+	require.EqualValues(t, 1000, tokens)
+	require.NoError(t, db.QueryRowContext(ctx, "SELECT SUM(archived_count)::bigint FROM analytics_bucket_state").Scan(&archived))
+	require.EqualValues(t, 1, archived)
+
+	// A day still queued for recalculation stays protected. Inserting the
+	// usage_log row fires analytics_mark_usage_insert, which marks the day
+	// dirty on its own; the bucket row keeps that the only blocking reason.
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO usage_logs(id,user_id,account_id,model,created_at,input_tokens)
+		VALUES(2,1,1,'retention-model',NOW()-INTERVAL '3 days',500);
+		INSERT INTO analytics_bucket_state(day,computed_at,request_count,pending_count)
+		SELECT (created_at AT TIME ZONE 'Asia/Shanghai')::date,NOW(),0,0 FROM usage_logs WHERE id=2;
+	`)
+	require.NoError(t, err)
+	err = repo.cleanupUsageLogsBatches(ctx, time.Now())
+	require.ErrorContains(t, err, "数据分析尚未完整核算")
+}
