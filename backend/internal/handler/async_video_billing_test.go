@@ -70,8 +70,9 @@ func TestSeedanceBillingAfterClaim(t *testing.T) {
 			bindings := &asyncVideoBindings{released: make(chan error, 1)}
 			cfg := &config.Config{}
 			logs := &openAIWSUsageHandlerUsageLogRepoStub{created: make(chan *service.UsageLog, 2)}
+			// 二开：NewOpenAIGatewayService 在 resolver 前多了 legacy Kimi provider 占位参数
 			gateway := service.NewOpenAIGatewayService(nil, logs, billing, nil, nil, nil, bindings, cfg, nil, nil,
-				service.NewBillingService(cfg, nil), nil, nil, nil, &service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil)
+				service.NewBillingService(cfg, nil), nil, nil, nil, &service.DeferredService{}, nil, nil, nil, nil, nil, nil, nil, nil)
 			h := &OpenAIGatewayHandler{gatewayService: gateway, usageRecordWorkerPool: pool}
 			c, _ := grokMediaSlotContext(t.Context(), false)
 			key, _ := middleware.GetAPIKeyFromContext(c)
