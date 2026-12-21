@@ -407,7 +407,7 @@ func (r *costManagementRepository) DisableCostPlan(ctx context.Context, id int64
 	if inUse {
 		return errors.New("请先结束该方案下正在使用的账号成本和订阅实例")
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE cost_plans SET status='disabled',updated_at=NOW() WHERE id=$1`)
+	res, err := r.db.ExecContext(ctx, `UPDATE cost_plans SET status='disabled',updated_at=NOW() WHERE id=$1`, id)
 	if err != nil {
 		return err
 	}

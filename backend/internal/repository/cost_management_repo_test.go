@@ -777,3 +777,35 @@ func TestRunCostIncrementalRebuildsTodayWhenFixedRowsAreMissing(t *testing.T) {
 	require.True(t, processed)
 	require.NoError(t, mock.ExpectationsWereMet())
 }
+
+func TestDisableCostPlanPassesIDToUpdate(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := &costManagementRepository{db: db}
+
+	// No active account cost configs or subscription units: the guard must let the update through.
+	mock.ExpectQuery("SELECT EXISTS\\(SELECT 1 FROM account_cost_configs").
+		WithArgs(int64(5)).
+		WillReturnRows(sqlmock.NewRows([]string{"in_use"}).AddRow(false))
+	// Regression: the UPDATE referenced $1 but no argument was passed, so PostgreSQL
+	// answered "pq: there is no parameter $1" and the plan could never be disabled.
+	mock.ExpectExec("UPDATE cost_plans SET status='disabled'").
+		WithArgs(int64(5)).
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	require.NoError(t, repo.DisableCostPlan(context.Background(), 5))
+	require.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestDisableCostPlanRejectsPlanStillInUse(t *testing.T) {
+	db, mock := newSQLMock(t)
+	repo := &costManagementRepository{db: db}
+
+	mock.ExpectQuery("SELECT EXISTS\\(SELECT 1 FROM account_cost_configs").
+		WithArgs(int64(5)).
+		WillReturnRows(sqlmock.NewRows([]string{"in_use"}).AddRow(true))
+
+	err := repo.DisableCostPlan(context.Background(), 5)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "请先结束该方案下正在使用的账号成本和订阅实例")
+	require.NoError(t, mock.ExpectationsWereMet())
+}
