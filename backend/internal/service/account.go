@@ -1997,7 +1997,8 @@ func (a *Account) GetCodingPlanProvider() string {
 		return PlatformKimi
 	case strings.Contains(baseURL, "bigmodel.cn"), strings.Contains(baseURL, "api.z.ai"):
 		return PlatformZhipu
-	case strings.Contains(baseURL, "minimax.io"),
+	case isMiniMaxCNBaseURL(baseURL),
+		strings.Contains(baseURL, "minimax.io"),
 		strings.Contains(baseURL, "minimaxi.com"),
 		strings.Contains(baseURL, "minimax.com"):
 		return PlatformMiniMax
@@ -2008,16 +2009,28 @@ func (a *Account) GetCodingPlanProvider() string {
 	}
 }
 
-func isKimiCodingBaseURL(raw string) bool {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") {
+// Match the official mainland API origin before selecting the M Plan probe.
+// A relay may contain the provider name in its path or query.
+func isMiniMaxCNBaseURL(baseURL string) bool {
+	parsed, err := url.Parse(strings.TrimSpace(baseURL))
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil {
 		return false
 	}
-	host := strings.ToLower(u.Host)
+	host := strings.ToLower(parsed.Host)
+	return host == "api.minimax.cn" || host == "api.minimax.cn:443"
+}
+
+func isKimiCodingBaseURL(baseURL string) bool {
+	parsed, err := url.Parse(baseURL)
+	if err != nil || parsed.Scheme != "https" || parsed.User != nil || parsed.Opaque != "" ||
+		parsed.RawQuery != "" || parsed.ForceQuery || strings.Contains(baseURL, "#") {
+		return false
+	}
+	host := strings.ToLower(parsed.Host)
 	if host != "api.kimi.com" && host != "api.kimi.ai" && host != "api.kimi.com:443" && host != "api.kimi.ai:443" {
 		return false
 	}
-	switch u.EscapedPath() {
+	switch parsed.EscapedPath() {
 	case "/coding", "/coding/", "/coding/v1", "/coding/v1/":
 		return true
 	default:
