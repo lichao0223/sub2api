@@ -22,6 +22,20 @@ const (
 	jobCleanup        = "ai_work_insight_cleanup"
 )
 
+// Cleanup limits. They are variables instead of constants only so tests can
+// shrink them; production keeps the defaults below.
+//
+// cleanupRunBudget caps one cleanup run as a whole, while cleanupBatchTimeout
+// caps a single batch: a slow batch is rolled back and reported on its own
+// instead of eating the whole run. A run stopped by the budget with rows
+// still expired resumes after cleanupRetryInterval rather than waiting for
+// tomorrow's CleanupTime.
+var (
+	cleanupRunBudget     = 5 * time.Minute
+	cleanupBatchTimeout  = 30 * time.Second
+	cleanupRetryInterval = 10 * time.Minute
+)
+
 func (s *Service) scheduler(ctx context.Context) {
 	defer s.wg.Done()
 	ticker := time.NewTicker(30 * time.Second)
@@ -71,7 +85,8 @@ func (s *Service) maintenance(ctx context.Context) {
 	defer ticker.Stop()
 	initial := time.NewTimer(10 * time.Second)
 	defer initial.Stop()
-	lastReconcile, lastFinalize, lastCleanup := "", "", ""
+	lastReconcile, lastFinalize := "", ""
+	var cleanup cleanupSchedule
 	for {
 		select {
 		case <-ctx.Done():
@@ -104,10 +119,12 @@ func (s *Service) maintenance(ctx context.Context) {
 			if local.Format("15:04") == cfg.DailyFinalizeTime {
 				lastFinalize = s.tryFinalizePrevious(ctx, now, lastFinalize)
 			}
-			if cfg.CleanupEnabled {
-				if key := local.Format("2006-01-02") + " " + cfg.CleanupTime; local.Format("15:04") == cfg.CleanupTime && lastCleanup != key {
-					lastCleanup = key
-					s.runCleanup(ctx, now, *cfg)
+			if cfg.CleanupEnabled && cleanup.due(local, cfg.CleanupTime) {
+				if s.runCleanup(ctx, now, *cfg) {
+					// Expired rows were still left behind when the run
+					// stopped: come back after cleanupRetryInterval instead
+					// of waiting for tomorrow's CleanupTime.
+					cleanup.nextRetry = now.Add(cleanupRetryInterval)
 				}
 			}
 		}
@@ -259,19 +276,70 @@ func (s *Service) runFinalize(parent context.Context, local time.Time, cfg store
 	return complete, err
 }
 
-func (s *Service) runCleanup(parent context.Context, now time.Time, cfg storedConfig) {
+// cleanupSchedule decides when maintenance runs cleanup: once a day at
+// CleanupTime, and again cleanupRetryInterval later when the previous run
+// stopped with expired rows still waiting.
+type cleanupSchedule struct {
+	dailyKey  string
+	nextRetry time.Time
+}
+
+func (c *cleanupSchedule) due(local time.Time, cleanupTime string) bool {
+	if local.Format("15:04") == cleanupTime {
+		if key := local.Format("2006-01-02"); c.dailyKey != key {
+			c.dailyKey = key
+			c.nextRetry = time.Time{}
+			return true
+		}
+	}
+	if !c.nextRetry.IsZero() && !local.Before(c.nextRetry) {
+		c.nextRetry = time.Time{}
+		return true
+	}
+	return false
+}
+
+// runCleanup deletes expired rows batch by batch. Each batch runs under its own
+// deadline, so one slow batch is rolled back on its own instead of cancelling
+// the whole run, and the loop stops once cleanupRunBudget is spent. The return
+// value says whether expired rows may still be left behind: true makes
+// maintenance come back after cleanupRetryInterval instead of waiting for
+// tomorrow's CleanupTime.
+func (s *Service) runCleanup(parent context.Context, now time.Time, cfg storedConfig) bool {
 	started := time.Now()
-	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	runCtx, cancel := context.WithTimeout(parent, cleanupRunBudget)
 	defer cancel()
 	var total CleanupResult
 	for {
-		result, err := s.repo.Cleanup(ctx, now, cfg.Config)
+		batchCtx, batchCancel := context.WithTimeout(runCtx, cleanupBatchTimeout)
+		result, err := s.repo.Cleanup(batchCtx, now, cfg.Config)
+		batchCancel()
 		total.Samples += result.Samples
 		total.Batches += result.Batches
 		total.Daily += result.Daily
-		if err != nil || !cleanupHasMore(result, cfg.CleanupBatchSize) {
-			s.reportJob(jobCleanup, started, fmt.Sprintf("samples=%d batches=%d daily=%d", total.Samples, total.Batches, total.Daily), err)
-			return
+		if err != nil {
+			// Only one of these contexts can be the cause. The service
+			// shutting down is not a run to report; the run budget running out
+			// mid-batch is a partial run (report what was committed, the retry
+			// tick finishes the job); anything else means this batch hit its
+			// own deadline or failed, which is the failure it is.
+			if parent.Err() != nil {
+				return true
+			}
+			if runCtx.Err() != nil {
+				s.reportJob(jobCleanup, started, total.String()+" pending=true", nil)
+			} else {
+				s.reportJob(jobCleanup, started, total.String(), err)
+			}
+			return true
+		}
+		if !cleanupHasMore(result, cfg.CleanupBatchSize) {
+			s.reportJob(jobCleanup, started, total.String(), nil)
+			return false
+		}
+		if runCtx.Err() != nil {
+			s.reportJob(jobCleanup, started, total.String()+" pending=true", nil)
+			return true
 		}
 	}
 }
@@ -291,8 +359,12 @@ func (s *Service) reportJob(name string, started time.Time, result string, runEr
 	if runErr == nil {
 		input.LastSuccessAt, input.LastResult = &finished, &result
 	} else {
+		// The heartbeat keeps the stable `<job>_failed` code the ops dashboard
+		// and health scoring match on; the underlying cause goes to the log so
+		// a failed run can be diagnosed without reproducing it.
 		code := name + "_failed"
 		input.LastErrorAt, input.LastError = &finished, &code
+		logger.L().Warn("work_insight.job_failed", zap.String("job", name), zap.Int64("duration_ms", duration), zap.String("result", result), zap.Error(runErr))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()

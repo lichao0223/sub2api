@@ -3,12 +3,17 @@ package workinsight
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/lib/pq"
 )
 
 type CleanupResult struct{ Samples, Batches, Daily int64 }
+
+func (r CleanupResult) String() string {
+	return fmt.Sprintf("samples=%d batches=%d daily=%d", r.Samples, r.Batches, r.Daily)
+}
 
 type ClearLogsResult struct {
 	Samples int64 `json:"samples"`
@@ -263,20 +268,32 @@ func (r *Repository) Cleanup(ctx context.Context, now time.Time, cfg Config) (Cl
 		return result, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	deleted, err := tx.ExecContext(ctx, `DELETE FROM ai_work_insight_samples WHERE id IN (SELECT id FROM ai_work_insight_samples WHERE created_at<$1 ORDER BY created_at,id LIMIT $2)`, sampleCutoff, cfg.CleanupBatchSize)
+	// Assign the counts only after Commit: a failure in a later statement rolls
+	// back the whole transaction, so rows deleted by an earlier statement must
+	// not be reported as deleted.
+	// Selecting the batch into an array first makes the planner probe the primary
+	// key for each id (InitPlan + Index Scan). The previous `id IN (SELECT ...)`
+	// form was planned as a Hash Semi Join with a full Seq Scan of the target
+	// table, which pushed a 30s cleanup past its deadline once the table passed a
+	// few tens of MB.
+	deleted, err := tx.ExecContext(ctx, `DELETE FROM ai_work_insight_samples WHERE id = ANY(ARRAY(SELECT id FROM ai_work_insight_samples WHERE created_at<$1 ORDER BY created_at,id LIMIT $2))`, sampleCutoff, cfg.CleanupBatchSize)
 	if err != nil {
-		return result, err
+		return CleanupResult{}, err
 	}
-	result.Samples, _ = deleted.RowsAffected()
-	deleted, err = tx.ExecContext(ctx, `DELETE FROM ai_work_insight_batches WHERE id IN (SELECT id FROM ai_work_insight_batches WHERE created_at<$1 ORDER BY created_at,id LIMIT $2)`, sampleCutoff, cfg.CleanupBatchSize)
+	samples, _ := deleted.RowsAffected()
+	deleted, err = tx.ExecContext(ctx, `DELETE FROM ai_work_insight_batches WHERE id = ANY(ARRAY(SELECT id FROM ai_work_insight_batches WHERE created_at<$1 ORDER BY created_at,id LIMIT $2))`, sampleCutoff, cfg.CleanupBatchSize)
 	if err != nil {
-		return result, err
+		return CleanupResult{}, err
 	}
-	result.Batches, _ = deleted.RowsAffected()
-	deleted, err = tx.ExecContext(ctx, `DELETE FROM ai_user_daily_work_insights WHERE id IN (SELECT id FROM ai_user_daily_work_insights WHERE insight_date<$1 ORDER BY insight_date,id LIMIT $2)`, dailyCutoff, cfg.CleanupBatchSize)
+	batches, _ := deleted.RowsAffected()
+	deleted, err = tx.ExecContext(ctx, `DELETE FROM ai_user_daily_work_insights WHERE id = ANY(ARRAY(SELECT id FROM ai_user_daily_work_insights WHERE insight_date<$1 ORDER BY insight_date,id LIMIT $2))`, dailyCutoff, cfg.CleanupBatchSize)
 	if err != nil {
-		return result, err
+		return CleanupResult{}, err
 	}
-	result.Daily, _ = deleted.RowsAffected()
-	return result, tx.Commit()
+	daily, _ := deleted.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return CleanupResult{}, err
+	}
+	result.Samples, result.Batches, result.Daily = samples, batches, daily
+	return result, nil
 }
