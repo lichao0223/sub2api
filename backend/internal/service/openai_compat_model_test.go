@@ -278,6 +278,7 @@ func TestForwardAsAnthropic_PreservesMaxForFinalGPT56ResponsesModel(t *testing.T
 			wantEffort:    "max",
 			wantRequested: "max",
 		},
+		// RequestedReasoningEffort 记录客户端原始请求值（模型族 max→xhigh 映射之前）。
 		{
 			name:          "old model still maps max to xhigh",
 			account:       rawGPT56ResponsesAPIKeyAccount("gpt-5.5", "gpt-5.5"),
@@ -285,7 +286,6 @@ func TestForwardAsAnthropic_PreservesMaxForFinalGPT56ResponsesModel(t *testing.T
 			effort:        "max",
 			wantModel:     "gpt-5.5",
 			wantEffort:    "xhigh",
-			// RequestedReasoningEffort 记录客户端原始请求值（模型族 max→xhigh 映射之前）。
 			wantRequested: "max",
 		},
 		{
