@@ -144,7 +144,7 @@ func TestAcquireResponsesAccountSlot_PreservesStickyBinding(t *testing.T) {
 				stickyPreserveAccountRepo{accounts: accounts},
 				nil, nil, nil, nil, nil,
 				cache, cfg, nil, concSvc,
-				nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+				nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
 			)
 
 			sel, err := gw.SelectAccountWithLoadAwareness(context.Background(), &groupID, "sess", "small-model", nil)

@@ -90,7 +90,8 @@ func TestForwardAsAnthropic_ForceChatCompletionsPreservesFinalModelReasoningEffo
 			mapped:              "gpt-5.5",
 			effortJSON:          `,"output_config":{"effort":"max"}`,
 			wantEffort:          "xhigh",
-			wantRequestedEffort: "xhigh",
+			// RequestedReasoningEffort 记录客户端原始请求值（模型族 max→xhigh 映射之前）。
+			wantRequestedEffort: "max",
 		},
 		{
 			name:                "high remains high",
@@ -113,7 +114,8 @@ func TestForwardAsAnthropic_ForceChatCompletionsPreservesFinalModelReasoningEffo
 			mapped:              "gpt-5.6-luna",
 			effortJSON:          `,"output_config":{"effort":"max"},"thinking":{"type":"disabled"}`,
 			wantEffort:          "none",
-			wantRequestedEffort: "none",
+			// 客户端原始请求值是 max；thinking disabled 只覆盖实际转发值。
+			wantRequestedEffort: "max",
 		},
 	}
 

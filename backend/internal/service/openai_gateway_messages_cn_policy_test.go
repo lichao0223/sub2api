@@ -16,6 +16,23 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+// forkKimiMessagesGuardCase 报告该组合是否命中 fork 的 Kimi /v1/messages 守卫：
+// Kimi 账号走 Responses 转换路径时会直接返回 400（仅支持 /v1/chat/completions）。
+// 上游 v0.2.33 没有这个限制，这些组合在上游测试里原本期望成功。
+func forkKimiMessagesGuardCase(platform, protocol string) bool {
+	return platform == PlatformKimi && protocol == APIProtocolResponses
+}
+
+// assertForkKimiMessagesGuard 断言 fork 的 Kimi /v1/messages 守卫响应。
+func assertForkKimiMessagesGuard(t *testing.T, result *OpenAIForwardResult, upstream *httpUpstreamRecorder, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+	require.Nil(t, result)
+	require.Empty(t, upstream.requests)
+	require.Equal(t, http.StatusBadRequest, recorder.Code)
+	require.Equal(t, "invalid_request_error", gjson.GetBytes(recorder.Body.Bytes(), "error.type").String())
+	require.Contains(t, gjson.GetBytes(recorder.Body.Bytes(), "error.message").String(), "Kimi accounts only support /v1/chat/completions")
+}
+
 func TestForwardAsAnthropic_ConvertedCNReasoningPolicy(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	for _, platform := range []string{PlatformKimi, PlatformZhipu, PlatformDeepseek, PlatformMiniMax} {
@@ -67,6 +84,10 @@ func TestForwardAsAnthropic_ConvertedCNReasoningPolicy(t *testing.T) {
 							require.Equal(t, "forbidden_error", gjson.GetBytes(recorder.Body.Bytes(), "error.type").String())
 							return
 						}
+						if forkKimiMessagesGuardCase(platform, protocol) {
+							assertForkKimiMessagesGuard(t, result, upstream, recorder)
+							return
+						}
 						assertConvertedMessagesPolicyForward(t, result, upstream, forwardedProtocol, "deepseek-flash", test.wantEffort)
 					})
 				}
@@ -115,6 +136,9 @@ func TestForwardAsAnthropic_ConvertedPolicyFinalModelCapabilities(t *testing.T) 
 				platform := test.platform
 				if platform == PlatformZhipu && protocol == APIProtocolResponses {
 					platform = PlatformKimi
+				}
+				if forkKimiMessagesGuardCase(platform, protocol) {
+					t.Skip("fork 的 Kimi /v1/messages 守卫：Kimi 账号仅支持 /v1/chat/completions（上游 v0.2.33 无此限制）")
 				}
 				ctx := context.Background()
 				if !test.unbound {
@@ -184,6 +208,11 @@ func TestForwardAsAnthropic_CNResponsesContinuationReasoningPolicyOnce(t *testin
 						ginContext.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(string(body))).WithContext(ctx)
 
 						result, err := svc.ForwardAsAnthropic(ctx, ginContext, account, body, "policy-session", "")
+						if forkKimiMessagesGuardCase(platform, APIProtocolResponses) {
+							require.Error(t, err)
+							assertForkKimiMessagesGuard(t, result, upstream, recorder)
+							return
+						}
 						require.NoError(t, err)
 						require.NotNil(t, result)
 						require.Equal(t, http.StatusOK, recorder.Code)
@@ -223,6 +252,10 @@ func TestCNGLMMessagesDisabledThinkingCeiling(t *testing.T) {
 							platform = PlatformKimi
 						}
 						result, upstream, recorder := forwardConvertedMessagesPolicy(t, ctx, platform, protocol, model, "high", stream, "disabled")
+						if forkKimiMessagesGuardCase(platform, protocol) {
+							assertForkKimiMessagesGuard(t, result, upstream, recorder)
+							return
+						}
 						require.Equal(t, http.StatusOK, recorder.Code)
 						assertConvertedMessagesPolicyForward(t, result, upstream, protocol, model, "none")
 					})

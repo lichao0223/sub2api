@@ -285,7 +285,8 @@ func TestForwardAsAnthropic_PreservesMaxForFinalGPT56ResponsesModel(t *testing.T
 			effort:        "max",
 			wantModel:     "gpt-5.5",
 			wantEffort:    "xhigh",
-			wantRequested: "xhigh",
+			// RequestedReasoningEffort 记录客户端原始请求值（模型族 max→xhigh 映射之前）。
+			wantRequested: "max",
 		},
 		{
 			name:          "group policy maps high to medium",

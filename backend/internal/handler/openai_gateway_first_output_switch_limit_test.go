@@ -99,7 +99,7 @@ func newFirstOutputSwitchLimitHandler(t *testing.T, maxSwitches int, upstream se
 	svc := service.NewOpenAIGatewayService(
 		repo, logs, nil, nil, nil, nil, nil, cfg, nil, nil,
 		service.NewBillingService(cfg, nil), nil, cache, upstream, &service.DeferredService{},
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil,
 	)
 	return NewOpenAIGatewayHandler(
 		svc,

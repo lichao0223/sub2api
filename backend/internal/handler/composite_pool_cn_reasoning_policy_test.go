@@ -40,6 +40,16 @@ func cnPoolPolicyBody(endpoint, effort, thinking string) string {
 	return body + "}"
 }
 
+// cnPoolKimiMessagesGuardCase 标识 fork 的 Kimi /v1/messages 守卫：Kimi 账号经
+// Responses 转换路径处理 /v1/messages 时，service 层直接返回 400（仅支持
+// /v1/chat/completions）。这是 fork 相对上游 v0.2.33 的已知差异，上游复合池矩阵
+// 原本期望这类组合 200。
+func cnPoolKimiMessagesGuardCase(platform, protocol, endpoint string) bool {
+	return platform == service.PlatformKimi &&
+		protocol == service.APIProtocolResponses &&
+		endpoint == "messages"
+}
+
 func cnPoolPolicyServe(h *compositePoolMessagesHarness, c *gin.Context, endpoint string) {
 	switch endpoint {
 	case "messages":
@@ -112,6 +122,12 @@ func TestCompositePoolCNSelectedAccountReasoningPolicy(t *testing.T) {
 							require.Empty(t, calls)
 							return
 						}
+						if cnPoolKimiMessagesGuardCase(platform, protocol, endpoint) {
+							require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+							require.Contains(t, rec.Body.String(), "Kimi accounts only support /v1/chat/completions")
+							require.Empty(t, calls)
+							return
+						}
 						require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 						require.Len(t, calls, 1)
 						want := "high"
@@ -166,6 +182,10 @@ func TestCompositePoolCNMessagesExplicitOnlyReasoningPolicy(t *testing.T) {
 								if strings.TrimSpace(effort) != "" {
 									require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
 									require.Empty(t, calls)
+								} else if cnPoolKimiMessagesGuardCase(platform, protocol, "messages") {
+									require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+									require.Contains(t, rec.Body.String(), "Kimi accounts only support /v1/chat/completions")
+									require.Empty(t, calls)
 								} else {
 									require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 									require.Len(t, calls, 1)
@@ -187,7 +207,7 @@ func configureCNPoolPolicyServices(t *testing.T, h *compositePoolMessagesHarness
 	concurrency := service.NewConcurrencyService(&fakeConcurrencyCache{})
 	openAI := service.NewOpenAIGatewayService(
 		nil, h.usageRepo, nil, nil, nil, nil, nil, cfg, snapshot, nil, billing, nil, nil,
-		h.openAIUpstream, service.NewDeferredService(nil, nil, 0), nil, nil, nil, channel, nil, nil, nil,
+		h.openAIUpstream, service.NewDeferredService(nil, nil, 0), nil, nil, nil, nil, channel, nil, nil, nil,
 	)
 	h.handler.openAIGatewayService = openAI
 	h.handler.gatewayService = service.NewGatewayService(
@@ -227,6 +247,10 @@ func TestCompositePoolCNOpenAIHandlerSelectedAccountPolicy(t *testing.T) {
 						calls := h.openAIUpstream.snapshot()
 						if target == "deny" {
 							require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+							require.Empty(t, calls)
+						} else if cnPoolKimiMessagesGuardCase(platform, protocol, endpoint) {
+							require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+							require.Contains(t, rec.Body.String(), "Kimi accounts only support /v1/chat/completions")
 							require.Empty(t, calls)
 						} else {
 							require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -287,6 +311,12 @@ func TestCompositePoolCNPublicModelPolicySurvivesChannelRewrite(t *testing.T) {
 						calls := append(h.openAIUpstream.snapshot(), h.gwUpstream.snapshot()...)
 						if target == "deny" {
 							require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+							require.Empty(t, calls)
+							return
+						}
+						if cnPoolKimiMessagesGuardCase(service.PlatformKimi, protocol, endpoint) {
+							require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+							require.Contains(t, rec.Body.String(), "Kimi accounts only support /v1/chat/completions")
 							require.Empty(t, calls)
 							return
 						}

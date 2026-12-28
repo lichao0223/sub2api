@@ -104,7 +104,13 @@ func (s *OpenAIGatewayService) forwardAnthropicViaRawChatCompletions(
 			chatBody = normalizedBody
 		}
 	}
-	requestedReasoningEffort := ExtractOpenAIReasoningEffortFromBody(chatBody, upstreamModel)
+	// 客户端原始请求值优先取入口 ctx 绑定值（策略映射前）；仅在 ctx 未绑定时回退到
+	// 转换后 body 的提取结果。handler 侧 stampOpenAIRequestedReasoningEffort 只在
+	// result 为空时补写，若这里先写入映射后的值会遮蔽客户端原始请求值。
+	requestedReasoningEffort := RequestedReasoningEffortFromContextForModels(ctx, upstreamModel, billingModel, originalModel)
+	if requestedReasoningEffort == nil {
+		requestedReasoningEffort = ExtractOpenAIReasoningEffortFromBody(chatBody, upstreamModel)
+	}
 	if account.Platform == PlatformOpenAI || IsCNProvider(account.Platform) {
 		policyBody, changed, policyErr := applyMessagesConvertedReasoningEffortPolicy(ctx, account, chatBody, upstreamModel)
 		if policyErr != nil {
