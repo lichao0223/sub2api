@@ -964,7 +964,7 @@ func TestChatCompletionsToResponses_DeepSeekReasoningInputItem(t *testing.T) {
 		},
 	}
 
-	resp, err := ChatCompletionsToResponsesWithOptions(req, &ChatCompletionsToResponsesOptions{
+	resp, err := ChatCompletionsToResponsesWithOptions(req, ChatCompletionsToResponsesOptions{
 		ReasoningContentAsInputItem: true,
 	})
 	require.NoError(t, err)
@@ -985,7 +985,7 @@ func TestChatCompletionsToResponses_DeepSeekReasoningAliasInputItem(t *testing.T
 		},
 	}
 
-	resp, err := ChatCompletionsToResponsesWithOptions(req, &ChatCompletionsToResponsesOptions{
+	resp, err := ChatCompletionsToResponsesWithOptions(req, ChatCompletionsToResponsesOptions{
 		ReasoningContentAsInputItem: true,
 	})
 	require.NoError(t, err)
